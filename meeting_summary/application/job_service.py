@@ -65,14 +65,25 @@ class ProcessingJobService:
             status=ProcessingJobStatus.QUEUED,
         )
         self._store.save(job)
-
-        self._task_runner.submit(
-            lambda: self._execute(
-                job.job_id,
-                audio_path,
-                target_path,
+        try:
+            self._task_runner.submit(
+                lambda: self._execute(
+                    job.job_id,
+                    audio_path,
+                    target_path,
+                )
             )
-        )
+        except Exception:
+            self._store.save(
+                ProcessingJob(
+                    job_id=job.job_id,
+                    status=ProcessingJobStatus.FAILED,
+                    error_message=(
+                        "Die Verarbeitung konnte nicht gestartet werden."
+                    ),
+                )
+            )
+            raise
         return job
 
     def get(self, job_id: UUID) -> ProcessingJob | None:

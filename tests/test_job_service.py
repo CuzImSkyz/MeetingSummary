@@ -1,5 +1,7 @@
 """Tests für die Job-Orchestrierung."""
 
+import pytest
+
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import Mock
@@ -145,3 +147,37 @@ def test_submit_uses_provided_job_id() -> None:
 
     assert queued_job.job_id == job_id
     assert store.get(job_id) == queued_job
+
+
+def test_submission_failure_marks_job_as_failed() -> None:
+    job_id = uuid4()
+    store = InMemoryProcessingJobStore()
+    task_runner = Mock()
+    task_runner.submit.side_effect = RuntimeError(
+        "Executor wurde heruntergefahren."
+    )
+    service = ProcessingJobService(
+        processor=Mock(spec=MeetingProcessor),
+        store=store,
+        task_runner=task_runner,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Executor wurde heruntergefahren",
+    ):
+        service.submit(
+            Path("meeting.webm"),
+            Path("meeting.pdf"),
+            job_id=job_id,
+        )
+
+    failed_job = store.get(job_id)
+
+    assert failed_job is not None
+    assert failed_job.status is ProcessingJobStatus.FAILED
+    assert failed_job.stage is None
+    assert failed_job.result_path is None
+    assert failed_job.error_message == (
+        "Die Verarbeitung konnte nicht gestartet werden."
+    )
