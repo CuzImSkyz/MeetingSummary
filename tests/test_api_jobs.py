@@ -17,6 +17,7 @@ from meeting_summary.application.processing_jobs import (
     ProcessingJobStatus,
 )
 from meeting_summary.services.audio_upload import LocalAudioUploadStore
+from meeting_summary.pipeline import ProcessingStage
 
 
 def create_test_app(
@@ -269,3 +270,87 @@ def test_create_job_removes_upload_when_submission_fails(
     assert response.status_code == 500
     assert not any(upload_directory.iterdir())
     job_service.submit.assert_called_once()
+
+
+def test_download_returns_completed_pdf(tmp_path: Path) -> None:
+    job_id = uuid4()
+    result_path = tmp_path / "meeting.pdf"
+    pdf_content = b"%PDF-1.4\nTest content"
+    result_path.write_bytes(pdf_content)
+
+    job_service = Mock(spec=ProcessingJobService)
+    job_service.get.return_value = ProcessingJob(
+        job_id=job_id,
+        status=ProcessingJobStatus.COMPLETED,
+        stage=ProcessingStage.COMPLETED,
+        result_path=result_path,
+    )
+
+    with TestClient(create_test_app(job_service)) as client:
+        response = client.get(f"/api/jobs/{job_id}/result")
+
+    assert response.status_code == 200
+    assert response.content == pdf_content
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="MeetMe-{job_id}.pdf"'
+    )
+    assert result_path.read_bytes() == pdf_content
+    job_service.get.assert_called_once_with(job_id)
+
+
+def test_download_rejects_running_job() -> None:
+    job_id = uuid4()
+
+    job_service = Mock(spec=ProcessingJobService)
+    job_service.get.return_value = ProcessingJob(
+        job_id=job_id,
+        status=ProcessingJobStatus.RUNNING,
+        stage=ProcessingStage.EXPORTING,
+    )
+
+    with TestClient(create_test_app(job_service)) as client:
+        response = client.get(f"/api/jobs/{job_id}/result")
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "Das Ergebnis ist noch nicht verfügbar."
+    }
+
+
+def test_download_unknown_job_returns_not_found() -> None:
+    job_id = uuid4()
+    job_service = Mock(spec=ProcessingJobService)
+    job_service.get.return_value = None
+
+    with TestClient(create_test_app(job_service)) as client:
+        response = client.get(f"/api/jobs/{job_id}/result")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Verarbeitungsauftrag wurde nicht gefunden."
+    }
+    job_service.get.assert_called_once_with(job_id)
+
+
+def test_download_missing_result_returns_not_found(
+    tmp_path: Path,
+) -> None:
+    job_id = uuid4()
+    result_path = tmp_path / "missing.pdf"
+    job_service = Mock(spec=ProcessingJobService)
+    job_service.get.return_value = ProcessingJob(
+        job_id=job_id,
+        status=ProcessingJobStatus.COMPLETED,
+        stage=ProcessingStage.COMPLETED,
+        result_path=result_path,
+    )
+
+    with TestClient(create_test_app(job_service)) as client:
+        response = client.get(f"/api/jobs/{job_id}/result")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Die Ergebnisdatei ist nicht verfügbar."
+    }
+    job_service.get.assert_called_once_with(job_id)

@@ -5,8 +5,10 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 
 from ...application.job_service import ProcessingJobService
+from ...application.processing_jobs import ProcessingJobStatus
 from ...exceptions import (
     AudioUploadTooLargeError,
     EmptyAudioUploadError,
@@ -112,3 +114,40 @@ async def get_job_status(
         )
 
     return JobResponse.from_job(job)
+
+
+@router.get(
+    "/jobs/{job_id}/result",
+    response_class=FileResponse,
+)
+def download_job_result(
+    job_id: UUID,
+    job_service: JobServiceDependency,
+) -> FileResponse:
+    job = job_service.get(job_id)
+
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Verarbeitungsauftrag wurde nicht gefunden.",
+        )
+
+    if job.status is not ProcessingJobStatus.COMPLETED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Das Ergebnis ist noch nicht verfügbar.",
+        )
+
+    result_path = job.result_path
+
+    if result_path is None or not result_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Die Ergebnisdatei ist nicht verfügbar.",
+        )
+
+    return FileResponse(
+        path=result_path,
+        media_type="application/pdf",
+        filename=f"MeetMe-{job_id}.pdf"
+    )
