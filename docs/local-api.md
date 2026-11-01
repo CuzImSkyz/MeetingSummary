@@ -72,3 +72,32 @@ Die Datei bleibt für weitere Downloads erhalten.
 Statusabfrage und Download. Pipeline und externe Modelle sind dabei durch einen
 gemockten Job-Service ersetzt; lokale Dateien entstehen im pytest-Testverzeichnis.
 Der HTTP-Downloadtest prüft die übertragenen Bytes, nicht die PDF-Erzeugung.
+
+## Frontend-Anbindung
+
+`features/meetings/meetingJobClient.ts` definiert den Port `MeetingJobClient`
+mit `submit(audio)` und `get(jobId)`. Die Feature-Schicht verwendet
+`MeetingJob` mit camelCase-Feldnamen und kennt keine konkreten HTTP-Aufrufe.
+
+`infrastructure/http/FetchMeetingJobClient.ts` implementiert diesen Port.
+Die Basis-URL ist konfigurierbar und standardmäßig `/api`. Beim Upload wird
+ein `FormData`-Feld `audio` mit Blob und Dateiname gesendet. Der Adapter setzt
+keinen eigenen Content-Type; die Fetch-Implementierung erzeugt den passenden
+Multipart-Header einschließlich Boundary. GET und POST teilen sich die private
+Antwortbehandlung `readJobResponse`.
+
+`meetingJobResponse.ts` prüft die Antwort als `unknown` und übersetzt die
+API-Felder in das Feature-Modell. Geprüft werden Pflichtfelder, Feldtypen und
+zulässige Status-/Stufenwerte. UUID-Format und schichtübergreifende
+Zustandsinvarianten werden bisher nicht vollständig validiert.
+
+Clientfehler unterscheiden `unreachable` (Fetch schlägt fehl), `request-failed`
+(HTTP-Fehlerstatus) und `invalid-response` (ungültiges JSON oder Schema).
+Ein gültig empfangener Job mit `status: failed` ist ein Verarbeitungsergebnis,
+kein Fehler des HTTP-Aufrufs. Automatische Upload-Wiederholungen fehlen bewusst:
+Eine verlorene Antwort beweist nicht, dass der Server keinen Job angenommen hat.
+
+Client- und Parsertests ersetzen Fetch durch Mocks. Sie prüfen Request-Aufbau,
+Mapping und Fehlerübersetzung; echte Browser-zu-Backend-Kommunikation wird
+dadurch nicht geprüft. React-Anbindung, Polling und Ergebnisdownload im Frontend
+sind die nächsten Schritte.

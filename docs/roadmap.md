@@ -1,6 +1,6 @@
 # MeetingZusammenfassung – Zielbild und Roadmap
 
-Stand: 25. September 2026. Dieses Dokument hält die besprochenen **Ziele**
+Stand: 30. September 2026. Dieses Dokument hält die besprochenen **Ziele**
 fest; es behauptet keinen bereits implementierten Funktionsumfang. Die
 tatsächliche Umsetzung ist jeweils am Repository zu prüfen.
 
@@ -24,10 +24,10 @@ einzurichtenden Datenbankserver oder Container-Runtime:
 
 - Aufnahme über ein gewähltes Mikrofon sowie Import vorhandener Audiodateien
   und Transkripte.
-- Lokale Transkription und wahlweise lokale oder über API erreichbare
-  KI-Modelle. Einstellungen für Provider, Modell und API-Key; Schlüssel sicher
-  im Betriebssystem-Schlüsselspeicher ablegen, nicht in Klartext in der
-  Datenbank oder in Logs.
+- Transkription und Zusammenfassung jeweils mit separat wählbarem lokalem oder
+  API-Provider. Einstellungen für Provider und Modell je Verarbeitungsschritt;
+  API-Schlüssel sicher im Betriebssystem-Schlüsselspeicher ablegen, nicht in
+  Klartext in der Datenbank oder in Logs.
 - SQLite für Meetings, Rohtranskripte, überarbeitete Transkripte, Ergebnisse
   und Bearbeitungsstatus. Export zunächst als Markdown und JSON, später bei
   Bedarf als PDF.
@@ -95,6 +95,36 @@ unabhängig voneinander möglich sein. Provider-Schnittstellen erlauben
 deterministische Testimplementierungen. Timeouts, begrenzte Wiederholungen,
 Abbruch, nachvollziehbare Fehler und optional erfasste Laufzeit oder
 Tokenkosten gehören zu den jeweiligen Aufrufen.
+
+### Geplante Modell- und API-Auswahl
+
+- **Transkription:** lokal mit `faster-whisper` oder über die OpenAI-API mit
+  einem dafür vorgesehenen Transkriptionsmodell.
+- **Zusammenfassung:** lokal mit Ollama oder über die OpenAI- bzw. Claude-API
+  mit einem geeigneten Textmodell. Claude verarbeitet dabei das bereits
+  vorliegende Transkript; eine direkte Claude-Audiotranskription ist nicht Teil
+  dieses Plans, solange der Anbieter dafür keine geeignete API dokumentiert.
+- Die beiden Schritte sind kombinierbar, etwa lokale Whisper-Transkription
+  mit einer OpenAI- oder Claude-Zusammenfassung oder OpenAI-Transkription mit
+  lokaler Ollama-Zusammenfassung. Ein importiertes Texttranskript überspringt
+  den Transkriptionsschritt.
+- Vor einem Cloud-Aufruf zeigt die Anwendung an, welche Audio- oder Textdaten
+  an welchen Anbieter übertragen werden. Providerfehler und API-Kosten werden
+  je Schritt nachvollziehbar ausgewiesen.
+
+Für den ersten API-Integrationstest ist das OpenAI-Konto des Entwicklers mit
+einer kurzen, eigens erzeugten Testaufnahme vorgesehen. Vor dem Test sind
+verfügbares API-Guthaben, Modellzugriff und Kostenlimit im API-Konto zu prüfen.
+Ein ChatGPT-Konto oder ein kostenloser Testaufruf belegt keinen dauerhaft
+kostenlosen API-Zugang; ohne verfügbares Guthaben wird der Test nicht als
+kostenlos vorausgesetzt. API-Schlüssel gelangen weder in das Repository noch
+in Testprotokolle.
+
+Quellen zur Anbieterabgrenzung (geprüft am 30. September 2026):
+[OpenAI-Dateitranskription](https://developers.openai.com/api/docs/guides/speech-to-text),
+[OpenAI-API-Quickstart und Guthaben](https://developers.openai.com/api/docs/quickstart),
+[OpenAI-Ausgabenlimits](https://developers.openai.com/api/docs/guides/spend-limits),
+[Claude-Modellfähigkeiten](https://platform.claude.com/docs/en/models/overview).
 
 Für einfache spätere Erweiterbarkeit gelten bereits während der Grundfunktion
 folgende Regeln:
@@ -299,8 +329,8 @@ Priorität hat ein benutzbarer vertikaler Ablauf von Aufnahme oder Import bis
 ## Definition für einen ersten vorzeigbaren Stand
 
 Eine Testperson kann die Anwendung auf Windows starten, ein kurzes Meeting
-aufnehmen oder importieren, lokal transkribieren, einen Provider für die
-Zusammenfassung wählen, den Bearbeitungsstatus sehen, Rohtext und Korrektur
+aufnehmen oder importieren, den Transkriptions- und Zusammenfassungsanbieter
+jeweils auswählen, den Bearbeitungsstatus sehen, Rohtext und Korrektur
 vergleichen, Aufgaben und Entscheidungen prüfen und das Ergebnis exportieren.
 Die Tests und eine dokumentierte Build-Anleitung laufen auf einem frischen
 Checkout. Online-Provider und lokale Modelle sind mit ihren jeweiligen
