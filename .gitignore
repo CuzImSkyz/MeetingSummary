@@ -8,3 +8,5 @@ dist/
 *.spec
 *.pdf
 local-data/
+*.webm
+.gitignore
