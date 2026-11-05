@@ -6,17 +6,21 @@ import { useAudioRecording } from '../features/recording/useAudioRecording'
 import { SystemStatus } from '../features/system/SystemStatus'
 import type { HealthClient } from '../features/system/healthClient'
 import { AppShell } from './AppShell'
+import type { MeetingJobClient } from '../features/meetings/meetingJobClient'
+import { useMeetingSubmission } from '../features/meetings/useMeetingSubmission'
 
 type AppScreen = 'home' | 'recording'
 
 type AppProps = {
   audioRecorder: AudioRecorder
   healthClient: HealthClient
+  meetingJobClient: MeetingJobClient
 }
 
 export function App({
   audioRecorder,
   healthClient,
+  meetingJobClient,
 }: AppProps) {
   const [screen, setScreen] = useState<AppScreen>('home')
   const [pendingRecording, setPendingRecording] =
@@ -28,6 +32,18 @@ export function App({
     start,
     stop,
   } = useAudioRecording(audioRecorder)
+
+  const {
+    state: submissionState,
+    submit,
+  } = useMeetingSubmission(meetingJobClient)
+
+  async function handleAudioSelected(file: File): Promise<void> {
+    await submit({
+      blob: file,
+      filename: file.name,
+    })
+  }
 
   async function handleStartMeeting(): Promise<void> {
     const didStart = await start()
@@ -53,12 +69,27 @@ export function App({
     <AppShell
       sidebarStatus={<SystemStatus healthClient={healthClient} />}
     >
+      {submissionState.status === 'submitting' && (
+        <p role="status">Audio wird übertragen …</p>
+      )}
+
+      {submissionState.status === 'submitted' && (
+        <p role="status">
+          Auftrag angenommen. Die Verarbeitung folgt.
+        </p>
+      )}
+
+      {submissionState.status === 'failed' && (
+        <p role="alert">{submissionState.error.message}</p>
+      )}
       {screen === 'home' ? (
         <HomePage
           onStartMeeting={handleStartMeeting}
           isStarting={status === 'starting'}
           errorMessage={error?.message ?? null}
           hasPendingRecording={pendingRecording !== null}
+          onAudioSelected={handleAudioSelected}
+          isSubmitting={submissionState.status === 'submitting'}
         />
       ) : (
         <RecordingPage

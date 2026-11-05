@@ -6,6 +6,8 @@ type HomePageProps = {
   isStarting: boolean
   errorMessage: string | null
   hasPendingRecording: boolean
+  onAudioSelected: (file: File) => Promise<void>
+  isSubmitting: boolean
 }
 
 export function HomePage({
@@ -13,6 +15,8 @@ export function HomePage({
   isStarting,
   errorMessage,
   hasPendingRecording,
+  onAudioSelected,
+  isSubmitting,
 }: HomePageProps) {
   return (
     <section className={styles.page}>
@@ -58,6 +62,17 @@ export function HomePage({
             className={styles.fileInput}
             type="file"
             accept="audio/*"
+            aria-label="Audiodatei auswählen"
+            disabled={isSubmitting}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+
+              event.currentTarget.value = ''
+
+              if (file !== undefined) {
+                void onAudioSelected(file)
+              }
+            }}
           />
 
           <Upload aria-hidden="true" size={24} />
