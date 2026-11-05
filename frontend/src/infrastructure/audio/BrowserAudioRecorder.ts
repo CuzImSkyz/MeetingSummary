@@ -73,10 +73,11 @@ export class BrowserAudioRecorder implements AudioRecorder {
             const handleStop = () => {
                 removeListeners()
 
-                const blob =
-                    recorder.mimeType.length > 0
-                        ? new Blob(this.chunks, { type: recorder.mimeType })
-                        : new Blob(this.chunks)
+                const typedChunk = this.chunks.find(
+                    (chunk) => chunk.type !== '',
+                )
+                const mimeType = typedChunk?.type ?? recorder.mimeType
+                const blob = new Blob(this.chunks, { type: mimeType })
 
                 this.reset()
                 resolve(blob)

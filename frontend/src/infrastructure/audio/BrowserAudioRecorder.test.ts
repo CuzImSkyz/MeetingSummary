@@ -30,7 +30,7 @@ describe('BrowserAudioRecorder', () => {
 
         class FakeMediaRecorder extends EventTarget {
             state: RecordingState = 'inactive'
-            readonly mimeType = 'audio/webm'
+            mimeType = 'audio/webm'
 
             start(): void {
                 this.state = 'recording'
@@ -39,6 +39,7 @@ describe('BrowserAudioRecorder', () => {
 
             stop(): void {
                 this.state = 'inactive'
+                this.mimeType = ''
 
                 queueMicrotask(() => {
                     const dataEvent = Object.assign(
