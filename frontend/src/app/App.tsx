@@ -8,6 +8,7 @@ import type { HealthClient } from '../features/system/healthClient'
 import { AppShell } from './AppShell'
 import type { MeetingJobClient } from '../features/meetings/meetingJobClient'
 import { useMeetingSubmission } from '../features/meetings/useMeetingSubmission'
+import { getRecordingFilename } from '../features/recording/recordingFilename'
 
 type AppScreen = 'home' | 'recording'
 
@@ -37,6 +38,25 @@ export function App({
     state: submissionState,
     submit,
   } = useMeetingSubmission(meetingJobClient)
+
+  const recordingFilename = pendingRecording === null ? null : getRecordingFilename(pendingRecording.type)
+
+  async function handleSubmitRecording(): Promise<void> {
+    const recording = pendingRecording
+
+    if (recording === null || recordingFilename === null) {
+      return
+    }
+
+    const job = await submit({
+      blob: recording,
+      filename: recordingFilename
+    })
+
+    if (job !== null) {
+      setPendingRecording((current) => current === recording ? null : current)
+    }
+  }
 
   async function handleAudioSelected(file: File): Promise<void> {
     await submit({
@@ -90,6 +110,8 @@ export function App({
           hasPendingRecording={pendingRecording !== null}
           onAudioSelected={handleAudioSelected}
           isSubmitting={submissionState.status === 'submitting'}
+          onSubmitRecording={handleSubmitRecording}
+          canSubmitRecording={recordingFilename !== null}
         />
       ) : (
         <RecordingPage

@@ -9,8 +9,16 @@ import type { MeetingJob, MeetingJobClient } from '../features/meetings/meetingJ
 import { App } from './App'
 
 describe('App recording flow', () => {
+  const queuedJob: MeetingJob = {
+    jobId: '123e4567-e89b-42d3-a456-426614174000',
+    status: 'queued',
+    stage: null,
+    errorMessage: null,
+    resultAvailable: false,
+  }
+
   it('startet und beendet eine Aufnahme über die UI', async () => {
-    const audioBlob = new Blob(['audio-data'])
+    const audioBlob = new Blob(['audio-data'], { type: 'audio/webm' })
 
     const recorder: AudioRecorder = {
       start: vi.fn().mockResolvedValue(undefined),
@@ -68,14 +76,6 @@ describe('App recording flow', () => {
     const file = new File(['audio-data'], 'meeting.webm', {
       type: 'audio/webm',
     })
-
-    const queuedJob: MeetingJob = {
-      jobId: '123e4567-e89b-42d3-a456-426614174000',
-      status: 'queued',
-      stage: null,
-      errorMessage: null,
-      resultAvailable: false,
-    }
 
     let finishUpload!: (job: MeetingJob) => void
 
@@ -200,5 +200,160 @@ describe('App recording flow', () => {
       blob: file,
       filename: file.name,
     })
+  })
+
+  it('lädt eine Aufnahme erst nach Klick auf Zusammenfassen hoch', async () => {
+    const audioBlob = new Blob(['audio-data'], { type: 'audio/webm' })
+
+    const recorder: AudioRecorder = {
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(audioBlob),
+    }
+
+    const healthClient: HealthClient = {
+      check: vi.fn().mockResolvedValue(undefined),
+    }
+
+    const user = userEvent.setup()
+
+    const submit = vi.fn<MeetingJobClient['submit']>()
+      .mockResolvedValue(queuedJob)
+
+    const meetingJobClient: MeetingJobClient = {
+      submit,
+      get: vi.fn<MeetingJobClient['get']>(),
+    }
+
+    render(
+      <App
+        audioRecorder={recorder}
+        healthClient={healthClient}
+        meetingJobClient={meetingJobClient}
+      />,
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /starte meeting/i,
+      }),
+    )
+
+    expect(recorder.start).toHaveBeenCalledOnce()
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Meeting wird aufgenommen',
+      }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /aufnahme beenden/i,
+      }),
+    )
+
+    const submitButton = screen.getByRole('button', {
+      name: /aufnahme zusammenfassen/i,
+    })
+    expect(submit).not.toHaveBeenCalled()
+
+    await user.click(submitButton)
+
+    expect(submit).toHaveBeenCalledExactlyOnceWith({
+      blob: audioBlob,
+      filename: 'meeting.webm',
+    })
+    expect(submit.mock.calls[0][0].blob).toBe(audioBlob)
+
+    expect(
+      await screen.findByText('Auftrag angenommen. Die Verarbeitung folgt.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Die Aufnahme ist bereit für die Verarbeitung.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('behält die Aufnahme nach einem Uploadfehler für einen erneuten Versuch', async () => {
+    const audioBlob = new Blob(['audio-data'], { type: 'audio/webm' })
+    const uploadError = new Error('Der MeetMe-Dienst ist nicht erreichbar.')
+
+    const recorder: AudioRecorder = {
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(audioBlob),
+    }
+
+    const healthClient: HealthClient = {
+      check: vi.fn().mockResolvedValue(undefined),
+    }
+
+    const user = userEvent.setup()
+
+    const submit = vi.fn<MeetingJobClient['submit']>()
+      .mockRejectedValueOnce(uploadError)
+      .mockResolvedValueOnce(queuedJob)
+
+    const meetingJobClient: MeetingJobClient = {
+      submit,
+      get: vi.fn<MeetingJobClient['get']>(),
+    }
+
+    render(
+      <App
+        audioRecorder={recorder}
+        healthClient={healthClient}
+        meetingJobClient={meetingJobClient}
+      />,
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /starte meeting/i,
+      }),
+    )
+
+    expect(recorder.start).toHaveBeenCalledOnce()
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Meeting wird aufgenommen',
+      }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /aufnahme beenden/i,
+      }),
+    )
+
+    const submitButton = screen.getByRole('button', {
+      name: /aufnahme zusammenfassen/i,
+    })
+    expect(submit).not.toHaveBeenCalled()
+
+    await user.click(submitButton)
+
+    expect(submit).toHaveBeenCalledOnce()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      uploadError.message,
+    )
+
+    const retryButton = screen.getByRole('button', {
+      name: /aufnahme zusammenfassen/i,
+    })
+    expect(retryButton).toBeEnabled()
+
+    await user.click(retryButton)
+
+    expect(submit).toHaveBeenCalledTimes(2)
+    expect(submit.mock.calls[0][0].blob).toBe(audioBlob)
+    expect(submit.mock.calls[1][0].blob).toBe(audioBlob)
+
+    expect(
+      await screen.findByText('Auftrag angenommen. Die Verarbeitung folgt.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Die Aufnahme ist bereit für die Verarbeitung.'),
+    ).not.toBeInTheDocument()
   })
 })

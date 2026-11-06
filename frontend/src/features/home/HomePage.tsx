@@ -8,6 +8,8 @@ type HomePageProps = {
   hasPendingRecording: boolean
   onAudioSelected: (file: File) => Promise<void>
   isSubmitting: boolean
+  onSubmitRecording: () => Promise<void>
+  canSubmitRecording: boolean
 }
 
 export function HomePage({
@@ -17,6 +19,8 @@ export function HomePage({
   hasPendingRecording,
   onAudioSelected,
   isSubmitting,
+  onSubmitRecording,
+  canSubmitRecording,
 }: HomePageProps) {
   return (
     <section className={styles.page}>
@@ -35,9 +39,22 @@ export function HomePage({
       )}
 
       {hasPendingRecording && (
-        <p className={styles.pendingRecording} role="status">
-          Die Aufnahme ist bereit für die Verarbeitung.
-        </p>
+        <div>
+          <p className={styles.pendingRecording} role="status">
+            {canSubmitRecording
+              ? 'Die Aufnahme ist bereit für die Verarbeitung.'
+              : 'Dieses Aufnahmeformat wird nicht unterstützt.'}
+          </p>
+          {canSubmitRecording && (
+            <button
+              type="button"
+              onClick={onSubmitRecording}
+              disabled={isSubmitting}
+            >
+              Aufnahme zusammenfassen
+            </button>
+          )}
+        </div>
       )}
 
       <div className={styles.actions}>
