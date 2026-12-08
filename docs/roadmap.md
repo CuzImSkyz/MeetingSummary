@@ -336,15 +336,15 @@ Priorität hat ein benutzbarer vertikaler Ablauf von Aufnahme oder Import bis
    `.\.venv\Scripts\python.exe -m uvicorn meeting_summary.api.app:app --host 127.0.0.1 --port 8765`.
    Vite leitet `/api` an diesen lokalen Dienst weiter. Der manuelle Prüflauf
    verwendet eine kurze synthetische Aufnahme und prüft Vorschau und Download.
-2. **Continuous Integration.** Ein geplanter Workflow `.github/workflows/ci.yml`
-   startet bei Pull Requests und Pushes auf `main`. Auf einem Windows-Runner
+2. **Continuous Integration.** Der Workflow [CI](../.github/workflows/ci.yml)
+   ist für Pull Requests und Pushes auf `main` konfiguriert. Auf einem Windows-Runner
    laufen Python 3.14 mit `python -m pip install -r requirements-dev.txt` und
    `python -m pytest` sowie Node 24 mit `npm ci`, `npm run lint`, `npm test` und
    `npm run build` im Frontend-Ordner. Der reguläre Lauf verwendet Test-Doubles
    für Modellaufrufe und benötigt keinen Modell-Download. Bei Erfolg soll
-   `frontend/dist` als Artefakt am Workflow-Lauf verfügbar sein. Das Artefakt
-   enthält den gebauten Webclient. Für den vollständigen Ablauf braucht er einen
-   HTTP-Server, der `/api` an FastAPI weiterleitet.
+   `frontend/dist` als Artefakt `meetme-frontend` am Workflow-Lauf verfügbar
+   sein. Das Artefakt enthält den gebauten Webclient. Für den vollständigen
+   Ablauf muss FastAPI unter `/api` erreichbar sein, direkt oder über einen Proxy.
 3. **Continuous Delivery.** Sobald der lokale Ablauf stabil ist, erstellt ein
    separat manuell startbarer Workflow ein Windows-Testpaket aus demselben
    Commit. Der Launcher startet FastAPI lokal, stellt den gebauten Webclient
