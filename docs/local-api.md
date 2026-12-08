@@ -99,5 +99,59 @@ Eine verlorene Antwort beweist nicht, dass der Server keinen Job angenommen hat.
 
 Client- und Parsertests ersetzen Fetch durch Mocks. Sie prüfen Request-Aufbau,
 Mapping und Fehlerübersetzung; echte Browser-zu-Backend-Kommunikation wird
-dadurch nicht geprüft. React-Anbindung, Polling und Ergebnisdownload im Frontend
-sind die nächsten Schritte.
+dadurch nicht geprüft.
+
+`features/meetings/useMeetingSubmission.ts` verwaltet die React-Zustände `idle`,
+`submitting`, `submitted` mit Job und `failed` mit Fehler. Der Hook erhält den
+Client per Dependency Injection, liefert bei Erfolg den angenommenen Job und
+bei einem abgefangenen Fehler `null`. `submitted` bestätigt nur die Annahme des
+Auftrags, nicht den Abschluss der Verarbeitung.
+
+Eine Ref sperrt weitere Aufrufe, solange ein Upload läuft. Gesperrte Aufrufe
+liefern ebenfalls `null`, ohne den Client erneut aufzurufen. Die Sperre gilt
+pro Hook-Instanz und wird im `finally` freigegeben. Sie verhindert keine
+Duplikate über mehrere Tabs oder spätere Wiederholungen hinweg. Der Hook startet
+keine automatischen Wiederholungen. Tests prüfen Erfolg, Fehler, einen weiteren
+Aufruf nach Fehler sowie die Sperre mit einem kontrolliert offenen Promise.
+Das Unmounten bricht den Upload derzeit nicht ab.
+
+`main.tsx` erzeugt den HTTP-Adapter und übergibt ihn an `App`. Die Dateiauswahl
+auf der Startseite übergibt ein `File` mit seinem Originalnamen an den Hook.
+Die Dateiablage nutzt denselben Aufruf. Sie akzeptiert jeweils eine Datei und
+zeigt bei mehreren Dateien einen Hinweis. Während eines Uploads ist auch das
+Ablegen gesperrt.
+Während des Uploads ist das Dateifeld deaktiviert; danach zeigt die App die
+Auftragsannahme oder einen Fehler. Das Feld wird bei der Auswahl geleert, sodass
+dieselbe Datei später erneut ausgewählt werden kann. App-Tests prüfen diesen
+Uploadfluss mit einem Fake-Client, einschließlich Ladeanzeige, Sperre und
+Fehleranzeige.
+
+Eine beendete Mikrofonaufnahme bleibt als Blob im Frontend, bis der Nutzer
+„Aufnahme zusammenfassen“ auswählt. Die App leitet den Upload-Dateinamen aus
+dem MIME-Typ ab und übergibt den Blob an denselben Hook wie bei der Dateiauswahl.
+Nach der Auftragsannahme entfernt sie die hochgeladene Aufnahme aus der
+Startansicht. Bei einem Uploadfehler bleibt sie für einen erneuten Versuch
+verfügbar.
+
+`useMeetingJobStatus` ruft den Status eines angenommenen, aktiven Jobs über
+dessen `jobId` ab. Nach einer Antwort mit `queued` oder `running` wartet der Hook
+eine Sekunde bis zur nächsten Abfrage. Bei `completed`, `failed` oder einem
+Fehler der Abfrage endet das Polling. Ein Abfragefehler bleibt getrennt vom
+letzten bekannten Jobzustand. Mit „Status erneut abfragen“ startet die App das
+Polling für dieselbe Job-ID ohne erneuten Audio-Upload. Beim Wechsel des Jobs
+oder beim Unmount löscht der Hook den Timer und ignoriert verspätete Antworten.
+
+Die Statusanzeige verwendet den zuletzt abgefragten Jobzustand. Sobald ein Job
+`completed` ist und `resultAvailable` meldet, zeigt die App einen Downloadlink.
+Der HTTP-Adapter erzeugt die Adresse aus seiner Basisadresse und der Job-ID.
+Beim Klick ruft der Browser den Ergebnisendpunkt auf.
+Bei laufenden Jobs zeigt die App den zuletzt gemeldeten Verarbeitungsschritt,
+sobald einer vorliegt. Die Abschlussmeldung folgt dem Jobstatus.
+
+Der Ergebnisendpunkt liefert mit `?inline=true` dieselbe PDF-Datei mit
+`Content-Disposition: inline`. Das erlaubt die Anzeige im Browser. Ohne den
+Parameter verwendet der Endpunkt wie bisher `attachment` für den Download.
+Der API-Test prüft beide Header sowie die gelieferten Bytes und den Dateinamen.
+Die React-Oberfläche verwendet die Inline-Adresse als Quelle für ein `iframe`
+und zeigt daneben den separaten Downloadlink. Der UI-Test prüft beide Adressen
+und die Sichtbarkeit bei verfügbarem Ergebnis.
