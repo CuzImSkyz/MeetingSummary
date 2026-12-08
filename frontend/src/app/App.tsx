@@ -7,6 +7,8 @@ import { SystemStatus } from '../features/system/SystemStatus'
 import type { HealthClient } from '../features/system/healthClient'
 import { AppShell } from './AppShell'
 import type { MeetingJobClient } from '../features/meetings/meetingJobClient'
+import { MeetingJobProgress } from '../features/meetings/MeetingJobProgress'
+import { useMeetingJobStatus } from '../features/meetings/useMeetingJobStatus'
 import { useMeetingSubmission } from '../features/meetings/useMeetingSubmission'
 import { getRecordingFilename } from '../features/recording/recordingFilename'
 
@@ -38,6 +40,20 @@ export function App({
     state: submissionState,
     submit,
   } = useMeetingSubmission(meetingJobClient)
+
+  const initialJob = submissionState.status === 'submitted'
+    ? submissionState.job
+    : null
+  const { job: trackedJob, error: statusError, retry: retryJobStatus } = useMeetingJobStatus(
+    meetingJobClient,
+    initialJob,
+  )
+  const resultUrls = trackedJob?.status === 'completed' && trackedJob.resultAvailable
+    ? {
+        download: meetingJobClient.getResultUrl(trackedJob.jobId),
+        preview: meetingJobClient.getResultUrl(trackedJob.jobId, 'preview')
+      }
+    : null
 
   const recordingFilename = pendingRecording === null ? null : getRecordingFilename(pendingRecording.type)
 
@@ -93,10 +109,13 @@ export function App({
         <p role="status">Audio wird übertragen …</p>
       )}
 
-      {submissionState.status === 'submitted' && (
-        <p role="status">
-          Auftrag angenommen. Die Verarbeitung folgt.
-        </p>
+      {trackedJob !== null && (
+        <MeetingJobProgress
+          job={trackedJob}
+          statusError={statusError}
+          onRetryStatus={retryJobStatus}
+          resultUrls={resultUrls}
+        />
       )}
 
       {submissionState.status === 'failed' && (

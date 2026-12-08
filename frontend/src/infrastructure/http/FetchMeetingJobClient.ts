@@ -3,6 +3,7 @@ import {
     type MeetingJob,
     type MeetingAudio,
     type MeetingJobClient,
+    type MeetingResultMode,
 } from '../../features/meetings/meetingJobClient'
 import { parseMeetingJobResponse } from './meetingJobResponse'
 
@@ -39,9 +40,7 @@ export class FetchMeetingJobClient implements MeetingJobClient {
         let response: Response
 
         try {
-            response = await fetch(
-                `${this.baseUrl}/jobs/${encodeURIComponent(jobId)}`,
-            )
+            response = await fetch(this.jobUrl(jobId))
         } catch (cause) {
             throw new MeetingJobClientError(
                 'unreachable',
@@ -51,6 +50,16 @@ export class FetchMeetingJobClient implements MeetingJobClient {
         }
 
         return this.readJobResponse(response, 'Die Statusabfrage')
+    }
+
+    getResultUrl(jobId: string, mode: MeetingResultMode = 'download'): string {
+        const url = `${this.jobUrl(jobId)}/result`
+
+        return mode === 'preview' ? `${url}?inline=true` : url
+    }
+
+    private jobUrl(jobId: string): string {
+        return `${this.baseUrl}/jobs/${encodeURIComponent(jobId)}`
     }
 
     private async readJobResponse(

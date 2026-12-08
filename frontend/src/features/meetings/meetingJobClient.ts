@@ -29,9 +29,12 @@ export interface MeetingAudio {
   readonly filename: string
 }
 
+export type MeetingResultMode = 'download' | 'preview'
+
 export interface MeetingJobClient {
   submit(audio: MeetingAudio): Promise<MeetingJob>
   get(jobId: string): Promise<MeetingJob>
+  getResultUrl(jobId: string, mode?: MeetingResultMode): string
 }
 
 export class MeetingJobClientError extends Error {

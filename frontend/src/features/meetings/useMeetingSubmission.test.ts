@@ -29,7 +29,8 @@ describe('useMeetingSubmission', () => {
             .mockResolvedValue(queuedJob)
         const client: MeetingJobClient = {
             submit,
-            get: vi.fn<MeetingJobClient['get']>()
+            get: vi.fn<MeetingJobClient['get']>(),
+            getResultUrl: vi.fn<MeetingJobClient['getResultUrl']>(),
         }
 
         const { result } = renderHook(() => useMeetingSubmission(client),)
@@ -57,6 +58,7 @@ describe('useMeetingSubmission', () => {
         const client: MeetingJobClient = {
             submit,
             get: vi.fn<MeetingJobClient['get']>(),
+            getResultUrl: vi.fn<MeetingJobClient['getResultUrl']>(),
         }
 
         const { result } = renderHook(() => useMeetingSubmission(client))
@@ -97,6 +99,7 @@ describe('useMeetingSubmission', () => {
         const client: MeetingJobClient = {
             submit,
             get: vi.fn<MeetingJobClient['get']>(),
+            getResultUrl: vi.fn<MeetingJobClient['getResultUrl']>(),
         }
 
         const { result } = renderHook(() =>

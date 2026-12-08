@@ -118,6 +118,22 @@ describe('FetchMeetingJobClient', () => {
         expect(fetchMock).toHaveBeenCalledWith(`/backend/jobs/${jobId}`)
     })
 
+    it('bildet die PDF-Adresse mit der konfigurierten Basis und kodierter Job-ID', () => {
+        const client = new FetchMeetingJobClient('/backend/')
+
+        const resultUrl = client.getResultUrl('job/mit leerzeichen')
+
+        expect(resultUrl).toBe('/backend/jobs/job%2Fmit%20leerzeichen/result')
+    })
+
+    it('ergänzt den Inline-Parameter für die PDF-Vorschau', () => {
+        const client = new FetchMeetingJobClient('/backend/')
+
+        expect(client.getResultUrl('job/mit leerzeichen', 'preview')).toBe(
+            '/backend/jobs/job%2Fmit%20leerzeichen/result?inline=true',
+        )
+    })
+
     it('sendet die Audiodatei als Multipart-Upload', async () => {
         const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
             new Response(JSON.stringify({
@@ -195,6 +211,7 @@ describe('FetchMeetingJobClient', () => {
         body,
         expectedCode,
     }) => {
+
         const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
             new Response(body, { status }),
         )
