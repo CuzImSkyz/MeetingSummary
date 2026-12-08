@@ -326,15 +326,52 @@ Priorität hat ein benutzbarer vertikaler Ablauf von Aufnahme oder Import bis
 7. Später eine nachvollziehbare Server-Demo mit REST-API, Migrationen,
    PostgreSQL und Docker Compose.
 
+## GitHub Actions und Windows-Auslieferung
+
+1. **Lokale Vorschau.** Im Projektordner startet
+   `npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 --strictPort`
+   die Oberfläche unter `http://127.0.0.1:5173`. Für die Verarbeitung bis zum
+   PDF muss Ollama mit dem konfigurierten Modell laufen. FastAPI startet
+   in einem zweiten Terminal mit
+   `.\.venv\Scripts\python.exe -m uvicorn meeting_summary.api.app:app --host 127.0.0.1 --port 8765`.
+   Vite leitet `/api` an diesen lokalen Dienst weiter. Der manuelle Prüflauf
+   verwendet eine kurze synthetische Aufnahme und prüft Vorschau und Download.
+2. **Continuous Integration.** Ein geplanter Workflow `.github/workflows/ci.yml`
+   startet bei Pull Requests und Pushes auf `main`. Auf einem Windows-Runner
+   laufen Python 3.14 mit `python -m pip install -r requirements-dev.txt` und
+   `python -m pytest` sowie Node 24 mit `npm ci`, `npm run lint`, `npm test` und
+   `npm run build` im Frontend-Ordner. Der reguläre Lauf verwendet Test-Doubles
+   für Modellaufrufe und benötigt keinen Modell-Download. Bei Erfolg soll
+   `frontend/dist` als Artefakt am Workflow-Lauf verfügbar sein. Das Artefakt
+   enthält den gebauten Webclient. Für den vollständigen Ablauf braucht er einen
+   HTTP-Server, der `/api` an FastAPI weiterleitet.
+3. **Continuous Delivery.** Sobald der lokale Ablauf stabil ist, erstellt ein
+   separat manuell startbarer Workflow ein Windows-Testpaket aus demselben
+   Commit. Der Launcher startet FastAPI lokal, stellt den gebauten Webclient
+   bereit und öffnet ihn im Browser. Das Paket wird zunächst als Artefakt
+   heruntergeladen und auf einem frischen Windows-System mit dokumentierten
+   Modellvoraussetzungen geprüft. Dabei müssen Start, Import, PDF-Vorschau und
+   Download funktionieren. Nach Freigabe kann derselbe geprüfte Build als Asset
+   eines versionierten GitHub Releases veröffentlicht werden.
+
+Eine spätere öffentliche Browser-Demo kann auf GitHub Pages mit synthetischen
+Beispieldaten und einem Demo-Adapter laufen. Die vollständige lokale App enthält
+zusätzlich FastAPI und die Modellanbindung. GitHub Pages hostet statische Dateien.
+
+Referenzen: [Workflow-Ereignisse](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
+[Build-Artefakte](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts),
+[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases),
+[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
+
 ## Definition für einen ersten vorzeigbaren Stand
 
 Eine Testperson kann die Anwendung auf Windows starten, ein kurzes Meeting
 aufnehmen oder importieren, den Transkriptions- und Zusammenfassungsanbieter
 jeweils auswählen, den Bearbeitungsstatus sehen, Rohtext und Korrektur
-vergleichen, Aufgaben und Entscheidungen prüfen und das Ergebnis exportieren.
-Die Tests und eine dokumentierte Build-Anleitung laufen auf einem frischen
-Checkout. Online-Provider und lokale Modelle sind mit ihren jeweiligen
-Voraussetzungen klar beschrieben.
+vergleichen, Aufgaben und Entscheidungen prüfen und das erzeugte PDF direkt in
+der Oberfläche ansehen sowie herunterladen. Die Tests und eine dokumentierte
+Build-Anleitung laufen auf einem frischen Checkout. Online-Provider und lokale
+Modelle sind mit ihren jeweiligen Voraussetzungen klar beschrieben.
 
 Sprecheridentifikation und RAG-Chat sind bewusste Erweiterungen nach diesem
 ersten vertikalen Stand. Ihre späteren Anforderungen beeinflussen stabile IDs,
