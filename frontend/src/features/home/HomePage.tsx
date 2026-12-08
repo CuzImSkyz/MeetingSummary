@@ -1,5 +1,6 @@
 import { Mic, Upload } from 'lucide-react'
 import styles from './HomePage.module.css'
+import { useState, type DragEvent } from 'react'
 
 type HomePageProps = {
   onStartMeeting: () => Promise<void>
@@ -22,6 +23,43 @@ export function HomePage({
   onSubmitRecording,
   canSubmitRecording,
 }: HomePageProps) {
+  const [uploadError, setUploadError] = useState<string | null>(null)
+
+  function selectAudio(file: File): void {
+    setUploadError(null)
+    void onAudioSelected(file)
+  }
+
+  function handleAudioDragOver(event: DragEvent<HTMLLabelElement>): void {
+    if (!event.dataTransfer.types.includes('Files')) {
+      return
+    }
+
+    event.preventDefault()
+    event.dataTransfer.dropEffect = isSubmitting ? 'none' : 'copy'
+  }
+
+  function handleAudioDrop(event: DragEvent<HTMLLabelElement>): void {
+    event.preventDefault()
+
+    if (isSubmitting) {
+      return
+    }
+
+    const { files } = event.dataTransfer
+
+    if (files.length > 1) {
+      setUploadError('Bitte lege jeweils nur eine Audiodatei ab.')
+      return
+    }
+
+    const file = files[0]
+
+    if (file !== undefined) {
+      selectAudio(file)
+    }
+  }
+
   return (
     <section className={styles.page}>
       <header className={styles.header}>
@@ -74,12 +112,16 @@ export function HomePage({
           </span>
         </button>
 
-        <label className={styles.uploadAction}>
+        <label
+          className={styles.uploadAction}
+          onDragOver={handleAudioDragOver}
+          onDrop={handleAudioDrop}
+        >
           <input
             className={styles.fileInput}
             type="file"
             accept="audio/*"
-            aria-label="Audiodatei auswählen"
+            aria-label="Audiodatei auswählen oder hier ablegen"
             disabled={isSubmitting}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0]
@@ -87,7 +129,7 @@ export function HomePage({
               event.currentTarget.value = ''
 
               if (file !== undefined) {
-                void onAudioSelected(file)
+                selectAudio(file)
               }
             }}
           />
@@ -99,6 +141,11 @@ export function HomePage({
             <small>Audiodatei auswählen oder später hier ablegen</small>
           </span>
         </label>
+        {uploadError !== null && (
+          <p className={styles.uploadError} role="alert">
+            {uploadError}
+          </p>
+        )}
       </div>
     </section>
   )

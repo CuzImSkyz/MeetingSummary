@@ -8,6 +8,8 @@ import type { HealthClient } from '../features/system/healthClient'
 import type { MeetingJob, MeetingJobClient } from '../features/meetings/meetingJobClient'
 import { App } from './App'
 
+const audioInputLabel = 'Audiodatei auswählen oder hier ablegen'
+
 describe('App recording flow', () => {
   const queuedJob: MeetingJob = {
     jobId: '123e4567-e89b-42d3-a456-426614174000',
@@ -113,7 +115,7 @@ describe('App recording flow', () => {
     )
 
     await user.upload(
-      screen.getByLabelText('Audiodatei auswählen'),
+      screen.getByLabelText(audioInputLabel),
       file,
     )
 
@@ -122,7 +124,7 @@ describe('App recording flow', () => {
     ).toBeInTheDocument()
 
     expect(
-      screen.getByLabelText('Audiodatei auswählen'),
+      screen.getByLabelText(audioInputLabel),
     ).toBeDisabled()
     expect(meetingJobClient.get).not.toHaveBeenCalled()
 
@@ -144,7 +146,7 @@ describe('App recording flow', () => {
     expect(submit.mock.calls[0][0].blob).toBe(file)
     expect(recorder.start).not.toHaveBeenCalled()
     expect(meetingJobClient.get).toHaveBeenCalledExactlyOnceWith(queuedJob.jobId)
-    expect(screen.getByLabelText('Audiodatei auswählen')).toBeEnabled()
+    expect(screen.getByLabelText(audioInputLabel)).toBeEnabled()
     expect(screen.queryByText('Audio wird übertragen …')).not.toBeInTheDocument()
   })
 
@@ -181,7 +183,7 @@ describe('App recording flow', () => {
       />,
     )
 
-    await user.upload(screen.getByLabelText('Audiodatei auswählen'), file)
+    await user.upload(screen.getByLabelText(audioInputLabel), file)
     await screen.findByText('Die Verarbeitung ist abgeschlossen.')
 
     if (resultAvailable) {
@@ -223,7 +225,7 @@ describe('App recording flow', () => {
       />,
     )
 
-    await user.upload(screen.getByLabelText('Audiodatei auswählen'), file)
+    await user.upload(screen.getByLabelText(audioInputLabel), file)
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Statusabfrage fehlgeschlagen.',
     )
@@ -273,7 +275,7 @@ describe('App recording flow', () => {
     )
 
     await user.upload(
-      screen.getByLabelText('Audiodatei auswählen'),
+      screen.getByLabelText(audioInputLabel),
       file,
     )
 
@@ -281,7 +283,7 @@ describe('App recording flow', () => {
       error.message,
     )
     expect(
-      screen.getByLabelText('Audiodatei auswählen'),
+      screen.getByLabelText(audioInputLabel),
     ).toBeEnabled()
     expect(
       screen.queryByText('Audio wird übertragen …'),
