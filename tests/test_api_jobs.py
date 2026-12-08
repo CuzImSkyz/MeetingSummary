@@ -272,7 +272,19 @@ def test_create_job_removes_upload_when_submission_fails(
     job_service.submit.assert_called_once()
 
 
-def test_download_returns_completed_pdf(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("query", "expected_disposition"),
+    [
+        ("", "attachment"),
+        ("?inline=true", "inline"),
+    ],
+    ids=["download", "preview"],
+)
+def test_result_returns_completed_pdf(
+    tmp_path: Path,
+    query: str,
+    expected_disposition: str,
+) -> None:
     job_id = uuid4()
     result_path = tmp_path / "meeting.pdf"
     pdf_content = b"%PDF-1.4\nTest content"
@@ -287,13 +299,13 @@ def test_download_returns_completed_pdf(tmp_path: Path) -> None:
     )
 
     with TestClient(create_test_app(job_service)) as client:
-        response = client.get(f"/api/jobs/{job_id}/result")
+        response = client.get(f"/api/jobs/{job_id}/result{query}")
 
     assert response.status_code == 200
     assert response.content == pdf_content
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["content-disposition"] == (
-        f'attachment; filename="MeetMe-{job_id}.pdf"'
+        f'{expected_disposition}; filename="MeetMe-{job_id}.pdf"'
     )
     assert result_path.read_bytes() == pdf_content
     job_service.get.assert_called_once_with(job_id)

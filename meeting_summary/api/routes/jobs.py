@@ -123,6 +123,7 @@ async def get_job_status(
 def download_job_result(
     job_id: UUID,
     job_service: JobServiceDependency,
+    inline: bool = False,
 ) -> FileResponse:
     job = job_service.get(job_id)
 
@@ -149,5 +150,6 @@ def download_job_result(
     return FileResponse(
         path=result_path,
         media_type="application/pdf",
-        filename=f"MeetMe-{job_id}.pdf"
+        filename=f"MeetMe-{job_id}.pdf",
+        content_disposition_type="inline" if inline else "attachment",
     )
